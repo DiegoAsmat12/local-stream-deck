@@ -1,5 +1,5 @@
 import math
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 import threading
 import random
 from typing import Tuple
@@ -34,6 +34,9 @@ is_reverse = False
 
 _stop_event = threading.Event()
 _loop_thread: threading.Thread | None = None
+_state_lock = threading.Lock()
+
+_redeem_expires_at:float | None = None
 
 def _get_nearest_corner(x:float, y:float, max_x: float, max_y: float) -> float:
     corners = [(0.0,0.0), (max_x, 0.0), (0.0, max_y), (max_x, max_y)]
@@ -50,6 +53,7 @@ def _nudge_velocity(dx:float, dy:float) -> Tuple[float, float]:
     return new_dx, new_dy
 
 def bounce_dvd():
+    global is_reverse
     color_index = 0
     with obs_manager.with_lock() as client:
         video = client.get_video_settings() # baseWidth baseHeight
@@ -151,7 +155,7 @@ def bounce_dvd():
 
 
                 if trigger_sound:
-                    # client.set_scene_item_enabled(DVD_SCENE, sfx_item["id"], False) # Si esta prendido apagamos para que el sonido empiece
+                    client.set_scene_item_enabled(DVD_SCENE, sfx_item["id"], False) # Si esta prendido apagamos para que el sonido empiece
                     client.set_scene_item_enabled(DVD_SCENE, sfx_item["id"], True)
 
                     sfx_item["stopWhen"] = now + sfx_item["duration"]
@@ -193,28 +197,83 @@ def bounce_dvd():
             client.set_scene_item_enabled(DVD_SCENE, item_id=sfx_id, enabled=False)
     
     
+def _stop_worker():
+    global _loop_thread
+
+    with _state_lock:
+        _stop_event.set()
+
+        thread = _loop_thread
+        _loop_thread = None
+
+    if thread is not None and thread.is_alive():
+        thread.join(timeout=1.0)
+        
+def _start_worker():
+    global _loop_thread
+
+    with _state_lock:
+        if _loop_thread is not None and _loop_thread.is_alive():
+            return {"status": "running"}
+    
+        _stop_event.clear()
+        _loop_thread = threading.Thread(daemon=True, target=bounce_dvd)
+        _loop_thread.start()
+        
+
+def _run_redeem(duration: float):
+    global _redeem_expires_at
+
+    with _state_lock:
+        now = time.perf_counter()
+
+        if _redeem_expires_at is not None and _redeem_expires_at > now:
+            _redeem_expires_at += duration # Se acumula el tiempo
+            return
+
+        _redeem_expires_at = now + duration
+
+    _start_worker()
+
+
+    with obs_manager.with_lock() as client:
+        current_scene = client.get_current_program_scene().scene_name
+        # Instanciarlo en escena
+        id = client.create_scene_item(current_scene, DVD_SCENE, True).scene_item_id
+
+        ## Y que pasa si cambio de escena? --- Borrar de la escena anterior, y trasladar a la escena actual
+
+    try:
+        while True:
+            with _state_lock:
+                remaining = (_redeem_expires_at or 0) - time.perf_counter()
+
+            if remaining <= 0:
+                break
+            time.sleep(min(0.5, remaining))
+    finally:
+        with _state_lock:
+            _redeem_expires_at = None
+        _stop_worker()
+
+        with obs_manager.with_lock() as client:
+            client.remove_scene_item(current_scene, id)
 
 
 @router.post("/start")
 def start_dvd():
-    global _loop_thread
-
-    if _loop_thread is not None and _loop_thread.is_alive():
-        return {"status": "running"}
-
-    _stop_event.clear()
-    _loop_thread = threading.Thread(daemon=True, target=bounce_dvd)
-    _loop_thread.start()
+    _start_worker()
     
     return {"status": "ok"}
 
 @router.post("/stop")
 def stop_dvd():
-    global _loop_thread
-    _stop_event.set()
-
-    if _loop_thread is not None and _loop_thread.is_alive():
-        _loop_thread.join(timeout=1.0)
-    _loop_thread = None
+    _stop_worker()
 
     return {"status": "ok"}
+
+
+@router.post("/redeem")
+def redeem_dvd(background_tasks: BackgroundTasks, duration: float = 300.0):
+    background_tasks.add_task(_run_redeem, duration)
+    return {"status": "ok", "duration": duration}

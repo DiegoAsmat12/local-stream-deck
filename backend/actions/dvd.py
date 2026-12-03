@@ -4,6 +4,7 @@ import threading
 import random
 from typing import Tuple
 from obs_client_manager import obs_manager
+from overlay_manager import overlay_manager
 import time
 
 router = APIRouter(prefix="/actions/dvd", tags=["Actions"])
@@ -235,14 +236,15 @@ def _run_redeem(duration: float):
 
     _start_worker()
 
+    overlay_manager.mount(DVD_SCENE)
+    # with obs_manager.with_lock() as client:
+    #     current_scene = client.get_current_program_scene().scene_name
+    #     # Instanciarlo en escena
+    #     id = client.create_scene_item(current_scene, DVD_SCENE, True).scene_item_id
 
-    with obs_manager.with_lock() as client:
-        current_scene = client.get_current_program_scene().scene_name
-        # Instanciarlo en escena
-        id = client.create_scene_item(current_scene, DVD_SCENE, True).scene_item_id
-
-        ## Y que pasa si cambio de escena? --- Borrar de la escena anterior, y trasladar a la escena actual
-
+    #     ## Y que pasa si cambio de escena? --- Borrar de la escena anterior, y trasladar a la escena actual
+    
+    
     try:
         while True:
             with _state_lock:
@@ -255,9 +257,9 @@ def _run_redeem(duration: float):
         with _state_lock:
             _redeem_expires_at = None
         _stop_worker()
+        overlay_manager.unmount(DVD_SCENE)
 
-        with obs_manager.with_lock() as client:
-            client.remove_scene_item(current_scene, id)
+        
 
 
 @router.post("/start")

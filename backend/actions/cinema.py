@@ -1,11 +1,12 @@
 
 import time # STAP antes de borrar algo
 from obs_client_manager import obs_manager
-
+from overlay_manager import overlay_manager
 
 from fastapi import APIRouter, BackgroundTasks
 from pydantic import BaseModel
 import threading
+
 router = APIRouter(prefix="/actions", tags=["Actions"])
 
 CINEMA_SCENE = "FX_CINEMA"
@@ -61,12 +62,8 @@ def _fade_opacity(source_name: str, start:float , end:float, duration: int):
 
 def run_absolute_cinema():
 
-    with obs_manager.with_lock() as client:
 
-
-        current_scene = client.get_current_program_scene().scene_name
-
-        id = client.create_scene_item(scene_name=current_scene, source_name=CINEMA_SCENE, enabled=True).scene_item_id
+    overlay_manager.mount(CINEMA_SCENE)
 
     try:
 
@@ -76,12 +73,10 @@ def run_absolute_cinema():
         _fade_opacity(CINEMA_IMAGE, 1.0, 0.0, FADE_OUT_MS)
 
 
-        
-
     finally:
-        with obs_manager.with_lock() as client:
-            time.sleep(0.05)
-            client.remove_scene_item(scene_name=current_scene, item_id=id)
+
+        time.sleep(0.05)
+        overlay_manager.unmount(CINEMA_SCENE)
 
 
 def process_cinema_message(message: str):

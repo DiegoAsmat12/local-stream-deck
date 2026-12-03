@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from obs_client_manager import obs_manager
+from obs_event_manager import obs_event_manager
 from actions import actions_router
 
 
@@ -9,9 +10,11 @@ from actions import actions_router
 async def lifespan(app: FastAPI):
     try:
         obs_manager.connect()
+        obs_event_manager.start()
     except Exception as ex:
         print(f"⚠️ OBS not ready on startup (will auto-connect on first action): {ex}")
     yield
+    obs_event_manager.stop()
     obs_manager.disconnect()
 
 

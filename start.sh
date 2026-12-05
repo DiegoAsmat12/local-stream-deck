@@ -16,4 +16,4 @@ if [[ ! -x "$VENV_PYTHON" ]]; then
 fi
 
 cd "$BACKEND_DIR"
-exec "$VENV_PYTHON" -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+exec "$VENV_PYTHON" -m uvicorn main:app --host 127.0.0.1 --port 8000

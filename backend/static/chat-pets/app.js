@@ -101,7 +101,7 @@ const tick = (now) => {
 
 
 const connectWS = () => {
-    const ws = new WebSocket("ws://127.0.0.1:9000/actions/chat-pets/ws");
+    const ws = new WebSocket("ws://127.0.0.1:8000/actions/chat-pets/ws");
 
     ws.onmessage = (event) => {
         const data = JSON.parse(event.data);

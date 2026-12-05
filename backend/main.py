@@ -1,10 +1,13 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, staticfiles, Request
 from fastapi.middleware.cors import CORSMiddleware
 from obs_client_manager import obs_manager
 from obs_event_manager import obs_event_manager
 from actions import actions_router
 
+from pathlib import Path
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -22,18 +25,33 @@ app = FastAPI(title="Local Stream Deck Backend", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    # allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"]
 )
 
+@app.middleware("http")
+async def disable_static_cache(request: Request, call_next):
+    response = await call_next(request)
+    if(request.url.path.startswith("/static")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+
+    return response
+
 app.include_router(actions_router)
+app.mount("/static", staticfiles.StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
+
+
+
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("main:app", host="127.0.0.1", port=9000, reload=True)

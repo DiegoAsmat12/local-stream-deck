@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Pets Overlay</title>
+
+    <link rel="preload" as="image" href="./assets/DUCK_IDLE.png">
+    <link rel="preload" as="image" href="./assets/DUCK_MOVE.webp">
+    <link rel="preload" as="image" href="./assets/MOUSE_IDLE.png">
+    <link rel="preload" as="image" href="./assets/MOUSE_MOVE.webp">
+    <link rel="preload" as="image" href="./assets/MUG_IDLE.png">
+    <link rel="preload" as="image" href="./assets/MUG_MOVE.webp">
+    <link rel="stylesheet" href="./style.css">
+    
+</head>
+<body>
+    <div id="main">
+
+    </div>
+    <script src="./app.js"></script>
+    <script>
+        let lastHtml = null;
+        setInterval(async () => {
+            const res = await fetch(window.location.href, { cache: "no-store" });
+            const text = await res.text();
+            if (lastHtml && lastHtml !== text) location.reload();
+            lastHtml = text;
+        }, 1000);
+    </script>
+</body>
+</html>

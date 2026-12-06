@@ -4,8 +4,21 @@ const pets = new Map() // Almacenar a nuestros chatters
 const STAGE_WIDTH = 1920
 let animationFrameId = null;
 
-const spawnPet = ({user, display_name, color, pet}) => {
-    if(pets.has(user)) return;
+const spawnPet = ({user, display_name, color, pet, reroll}) => {
+    if(pets.has(user)) {
+        const p = pets.get(user)
+        console.log(reroll)
+        if(reroll < 5) {
+            
+            
+            p.sprite.classList.remove("duck");
+            p.sprite.classList.remove("mug");
+            p.sprite.classList.remove("mouse");
+
+            p.sprite.classList.add(pet)
+        }
+        return;
+    }
 
     const container = document.createElement("div");
     container.className = "pet-container";

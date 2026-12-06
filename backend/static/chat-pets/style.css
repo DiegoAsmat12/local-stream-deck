@@ -9,7 +9,7 @@ body {
     height: 1080px;
     overflow: hidden;
     background: transparent;
-    font-family: 'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif;
+    font-family: 'Roboto', Arial, sans-serif;
 }
 
 #main {
@@ -34,7 +34,7 @@ body {
 
 
 .speech-bubble {
-    max-width: 200px;
+    max-width: 320px;
     background: rgba(5, 3, 6, 0.92);
     color: white;
     border: 2px solid #ffffff;

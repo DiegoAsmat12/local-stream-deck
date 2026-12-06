@@ -1,6 +1,7 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 from ws_manager import ws_manager
+from overlay_manager import overlay_manager
 import asyncio
 import random
 
@@ -8,6 +9,8 @@ router = APIRouter(prefix="/actions/chat-pets", tags=["Chat Pets"])
 
 GACHA = ["mouse", "mug", "duck"]
 WEIGHTS = [60.0, 35.0, 5.0]
+
+PET_SCENE = "FX_PETS"
 
 active_pets :dict[str, dict] = {}
 
@@ -32,10 +35,25 @@ async def _expire_pet(user:str, duration: float):
             "user": user
         })
 
+    if not active_pets:
+        overlay_manager.unmount(PET_SCENE)
+
 # Levanta conexion websocket con el cliente
 @router.websocket("/ws")
 async def chat_pet_ws(websocket: WebSocket):
     await ws_manager.connect(websocket)
+
+    # INSTANTIATE ALL ON RENDER
+    for user, info in list(active_pets.items()):
+        await websocket.send_json({
+            "event": "redeem",
+            "user": user,
+            "display_name": info["display_name"],
+            "color": info["color"],
+            "pet": info["pet"],
+            "is_legendary": info["pet"] == "duck",
+            "reroll": info["reroll"]
+        })
 
     try:
         while True:
@@ -47,18 +65,36 @@ async def chat_pet_ws(websocket: WebSocket):
 @router.post("/redeem")
 async def redeem_pet(request: RedeemRequest):
     user = request.user.lower()
+    was_empty = len(active_pets) == 0
+
 
     exists = active_pets.get(user)
+    reroll = 0
 
     if(exists):
         exists["task"].cancel()
         pet_type = exists["pet"]
+        reroll = exists["reroll"]
+        if exists["reroll"] < 5:
+            pet_type = random.choices(GACHA, weights=WEIGHTS, k=1)[0]
+            reroll +=1
+
     else:
         pet_type = random.choices(GACHA, weights=WEIGHTS, k=1)[0]
 
+
     task = asyncio.create_task(_expire_pet(user, request.duration))
 
-    active_pets[user] = {"pet": pet_type, "task": task }
+    active_pets[user] = {
+        "pet": pet_type, 
+        "task": task, 
+        "display_name": request.display_name or request.user, 
+        "color": request.color, 
+        "reroll": reroll  
+    }
+
+    if was_empty:
+        overlay_manager.mount(PET_SCENE)
 
     await ws_manager.broadcast({
         "event": "redeem",
@@ -66,7 +102,8 @@ async def redeem_pet(request: RedeemRequest):
         "display_name": request.display_name or request.user,
         "color": request.color,
         "pet": pet_type,
-        "is_legendary": pet_type == "duck"
+        "is_legendary": pet_type == "duck",
+        "reroll": reroll
     })
 
     return {"status": "ok", "user": user, "pet": pet_type}

@@ -1,5 +1,10 @@
 import threading
 from obs_client_manager import obs_manager
+import time
+
+BROWSER_WAKEUP = {
+    "FX_PETS": ("PETS", "http://127.0.0.1:8000/static/chat-pets")
+}
 
 class OverlayManager:
 
@@ -8,6 +13,22 @@ class OverlayManager:
         self._lock = threading.Lock()
 
         self._active: dict[str, dict] = {}
+
+    def _wake_browser(self, client, source:str):
+        if source not in BROWSER_WAKEUP:
+            return
+
+        
+        input_name, url = BROWSER_WAKEUP[source]
+
+        try:
+            client.set_input_settings(
+                name = input_name,
+                settings= {"url": f"{url}?v={int(time.time() * 1000)}"},
+                overlay=True
+            )
+        except Exception:
+            print(f"No se puede actualizar URL de {input_name}")
 
 
     def mount(self, source:str, scene:str | None = None):
@@ -20,11 +41,14 @@ class OverlayManager:
                 if existing and existing["scene"] == target_scene:
                     return existing["item_id"]
 
+                self._wake_browser(client, source)
+
                 item_id = client.create_scene_item(
                     scene_name = target_scene,
                     source_name = source,
                     enabled=True
                 ).scene_item_id
+
 
 
                 self._active[source] = {

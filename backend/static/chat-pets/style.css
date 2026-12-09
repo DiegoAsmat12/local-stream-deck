@@ -20,7 +20,7 @@ body {
 
 .pet-container {
     position: absolute;
-    bottom: 10px;
+    bottom: 52px;
     display: flex;
     flex-direction: column;
     align-items: center;

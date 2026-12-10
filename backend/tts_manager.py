@@ -1,14 +1,22 @@
 import io
 import asyncio
 import numpy as np
-
+import os
 
 import sounddevice as sd
 import soundfile as sf
 
 from typing import Callable, Awaitable
+import threading
+
+AUDIO_ENV_LOCK = threading.Lock()
+
+APP_NAME = "tts_stream"
+SINK_NAME = "TTS_Stream"
+
 
 GeneratorFunction = Callable[[dict, str], Awaitable[bytes]] # Queremos que los audios esten en ram para que no generen basura local
+# DEPRECATED
 def _change_sampledata(data: np.ndarray, original_samplerate: int, target_samplerate: int):
     if original_samplerate == target_samplerate or len(data) == 0:
         return data
@@ -81,9 +89,10 @@ class TTSManager:
 
     def _reproduce_audio(self, wav_bytes: bytes):
         data, samplerate = sf.read(io.BytesIO(wav_bytes), dtype="float32") # samplerate 24000 hz
-        target_sr = int(sd.query_devices(self.device_id, "output")["default_samplerate"]) # 48000 hz
-        new_data = _change_sampledata(data, samplerate, target_sr)
-        sd.play(new_data, target_sr)
+
+        # target_sr = int(sd.query_devices(self.device_id, "output")["default_samplerate"]) # 48000 hz
+        # new_data = _change_sampledata(data, target_sr, samplerate)
+        sd.play(data, samplerate, device=self.device_id)
         sd.wait()
 
 
@@ -104,4 +113,4 @@ class TTSManager:
                 self.tts_queue.task_done()
 
 
-tts_manager = TTSManager(device_id=29) # Escoge el canal sounddevice (El mio es 29)
+tts_manager = TTSManager(device_id=17) # Escoge el canal sounddevice (El mio es 17 [para pulse])

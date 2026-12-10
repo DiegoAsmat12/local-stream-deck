@@ -4,6 +4,7 @@ from ws_manager import ws_manager
 from overlay_manager import overlay_manager
 import asyncio
 import random
+import time
 
 router = APIRouter(prefix="/actions/chat-pets", tags=["Chat Pets"])
 
@@ -25,8 +26,22 @@ class MessageRequest(BaseModel):
     message: str
 
 
-async def _expire_pet(user:str, duration: float):
-    await asyncio.sleep(duration)
+async def _expire_pet(user:str):
+    # await asyncio.sleep(duration) #Error de codigo, no estamos sumando tiempo, estamos reiniciando
+
+
+    while True:
+        entry = active_pets.get(user)
+        if not entry:
+            return
+
+        remaining = entry["expire_at"] - time.monotonic()
+
+        if remaining <= 0:
+            break
+
+        await asyncio.sleep(remaining)
+
     entry = active_pets.pop(user, None)
 
     if entry:
@@ -66,7 +81,7 @@ async def chat_pet_ws(websocket: WebSocket):
 async def redeem_pet(request: RedeemRequest):
     user = request.user.lower()
     was_empty = len(active_pets) == 0
-
+    now = time.monotonic()
 
     exists = active_pets.get(user)
     reroll = 0
@@ -79,18 +94,21 @@ async def redeem_pet(request: RedeemRequest):
             pet_type = random.choices(GACHA, weights=WEIGHTS, k=1)[0]
             reroll +=1
 
+        expires_at = exists["expires_at"] + request.duration
+        task = exists["task"]
+
     else:
         pet_type = random.choices(GACHA, weights=WEIGHTS, k=1)[0]
-
-
-    task = asyncio.create_task(_expire_pet(user, request.duration))
+        expires_at = now + request.duration
+        task = asyncio.create_task(_expire_pet(user))
 
     active_pets[user] = {
         "pet": pet_type, 
         "task": task, 
         "display_name": request.display_name or request.user, 
         "color": request.color, 
-        "reroll": reroll  
+        "reroll": reroll,
+        "expires_at": expires_at
     }
 
     if was_empty:
@@ -105,6 +123,8 @@ async def redeem_pet(request: RedeemRequest):
         "is_legendary": pet_type == "duck",
         "reroll": reroll
     })
+
+    
 
     return {"status": "ok", "user": user, "pet": pet_type}
 

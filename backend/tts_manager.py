@@ -92,7 +92,7 @@ class TTSManager:
 
         # target_sr = int(sd.query_devices(self.device_id, "output")["default_samplerate"]) # 48000 hz
         # new_data = _change_sampledata(data, target_sr, samplerate)
-        sd.play(data, samplerate, device=self.device_id)
+        sd.play(data, samplerate)
         sd.wait()
 
 

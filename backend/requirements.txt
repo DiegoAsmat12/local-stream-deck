@@ -2,3 +2,6 @@ fastapi
 uvicorn[standard]
 obsws-python
 python-dotenv
+soundfile
+sounddevice
+httpx

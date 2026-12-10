@@ -3,7 +3,9 @@ from fastapi import FastAPI, staticfiles, Request
 from fastapi.middleware.cors import CORSMiddleware
 from obs_client_manager import obs_manager
 from obs_event_manager import obs_event_manager
+from tts_manager import tts_manager
 from actions import actions_router
+from actions import tts as tts_actions
 
 from pathlib import Path
 
@@ -14,11 +16,13 @@ async def lifespan(app: FastAPI):
     try:
         obs_manager.connect()
         obs_event_manager.start()
+        await tts_manager.start(tts_actions.generator_function_voicebox) # Definir accion
     except Exception as ex:
         print(f"⚠️ OBS not ready on startup (will auto-connect on first action): {ex}")
     yield
     obs_event_manager.stop()
     obs_manager.disconnect()
+    await tts_manager.stop()
 
 
 app = FastAPI(title="Local Stream Deck Backend", lifespan=lifespan)

@@ -35,7 +35,7 @@ async def _expire_pet(user:str):
         if not entry:
             return
 
-        remaining = entry["expire_at"] - time.monotonic()
+        remaining = entry["expires_at"] - time.perf_counter()
 
         if remaining <= 0:
             break
@@ -74,20 +74,20 @@ async def chat_pet_ws(websocket: WebSocket):
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
-        ws_manager.disconnect(websocket)
+        await ws_manager.disconnect(websocket)
 
 
 @router.post("/redeem")
 async def redeem_pet(request: RedeemRequest):
     user = request.user.lower()
     was_empty = len(active_pets) == 0
-    now = time.monotonic()
+    now = time.perf_counter()
 
     exists = active_pets.get(user)
     reroll = 0
+    expires_at = 0
 
     if(exists):
-        exists["task"].cancel()
         pet_type = exists["pet"]
         reroll = exists["reroll"]
         if exists["reroll"] < 5:

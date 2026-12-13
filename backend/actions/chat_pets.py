@@ -1,10 +1,13 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
-from ws_manager import ws_manager
+from ws_manager import WSManager
 from overlay_manager import overlay_manager
 import asyncio
 import random
 import time
+
+
+ws_manager = WSManager(tag="pets")
 
 router = APIRouter(prefix="/actions/chat-pets", tags=["Chat Pets"])
 

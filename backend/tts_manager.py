@@ -6,7 +6,7 @@ import os
 import sounddevice as sd
 import soundfile as sf
 
-from typing import Callable, Awaitable
+from typing import Callable, Awaitable, Literal
 import threading
 
 AUDIO_ENV_LOCK = threading.Lock()
@@ -16,6 +16,9 @@ SINK_NAME = "TTS_Stream"
 
 
 GeneratorFunction = Callable[[dict, str], Awaitable[bytes]] # Queremos que los audios esten en ram para que no generen basura local
+SendNotification = Callable[[Literal["follow", "sub", "tts"], str, str, str | None, bool], Awaitable[str]]
+EndNotification = Callable[[str], None]
+
 # DEPRECATED
 def _change_sampledata(data: np.ndarray, original_samplerate: int, target_samplerate: int):
     if original_samplerate == target_samplerate or len(data) == 0:
@@ -37,14 +40,18 @@ def _change_sampledata(data: np.ndarray, original_samplerate: int, target_sample
 class TTSManager:
     def __init__(self, device_id:int):
         self.device_id = device_id
-        self.segment_queue: asyncio.Queue[tuple[str, list[tuple[dict, str]]]] | None = None
-        self.tts_queue: asyncio.Queue[tuple[list[str, list[bytes]]]] | None = None
+        self.segment_queue: asyncio.Queue[tuple[str, list[tuple[dict, str]], str]] | None = None
+        self.tts_queue: asyncio.Queue[tuple[list[str, list[bytes], str]]] | None = None
         self.generator_function: GeneratorFunction | None = None
+        self.send_notification: SendNotification | None = None
+        self.end_notification: EndNotification | None = None
         self._tasks: list[asyncio.Task] = []
         self._skip_actual = False
 
-    async def start(self, gen_func: GeneratorFunction):
+    async def start(self, gen_func: GeneratorFunction, send_notif_func: SendNotification, end_notif_func: EndNotification):
         self.generator_function = gen_func
+        self.send_notification = send_notif_func
+        self.end_notification = end_notif_func
         self.tts_queue = asyncio.Queue()
         self.segment_queue = asyncio.Queue()
 
@@ -59,10 +66,10 @@ class TTSManager:
             task.cancel()
 
     # Funcion para poner en cola los tramos
-    async def push_segments(self, user: str, segments: list[tuple[dict, str]]):
+    async def push_segments(self, user: str, segments: list[tuple[dict, str]], full_text: str):
         if not segments:
             return
-        await self.segment_queue.put((user, segments))
+        await self.segment_queue.put((user, segments, full_text))
 
     def skip(self):
         self._skip_actual = True
@@ -70,7 +77,7 @@ class TTSManager:
 
     async def _generator(self):
         while True:
-            user, segments = await self.segment_queue.get()
+            user, segments, full_text = await self.segment_queue.get()
 
             try:
                 complete_wavs: list[bytes] = []
@@ -79,7 +86,7 @@ class TTSManager:
                     wav_bytes = await self.generator_function(cfg, txt)
                     complete_wavs.append(wav_bytes)
 
-                await self.tts_queue.put((user, complete_wavs))
+                await self.tts_queue.put((user, complete_wavs, full_text))
             except Exception as e:
                 print(f"[TTS Error Generador] ({user}): {e}")
 
@@ -98,10 +105,13 @@ class TTSManager:
 
     async def _reproducer(self):
         while True:
-            user, wavs = await self.tts_queue.get()
+            user, wavs, full_text = await self.tts_queue.get()
             self._skip_actual = False
-
+            notif_id = None
             try:
+                # asyncio.sleep(0.5) # Depende de la duracion de la notificacion
+                notif_id = await self.send_notification("tts", user, full_text, None, True)
+
                 for wav_bytes in wavs:
                     if self._skip_actual:
                         break
@@ -111,6 +121,7 @@ class TTSManager:
             finally:
                 print("Terminamos con la reproduccion")
                 self.tts_queue.task_done()
+                await self.end_notification(notif_id)
 
 
 tts_manager = TTSManager(device_id=17) # Escoge el canal sounddevice (El mio es 17 [para pulse])

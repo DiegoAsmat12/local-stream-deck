@@ -67,7 +67,7 @@ class TTSRequest(BaseModel):
 @router.post("")
 async def queue_tts(body: TTSRequest):
     segments = parse_message(body.message)
-    await tts_manager.push_segments(body.user, segments)
+    await tts_manager.push_segments(body.user, segments, body.message)
 
     return {
         "status": "ok",

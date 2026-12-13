@@ -1,8 +1,9 @@
 from fastapi import WebSocket
 
 class WSManager:
-    def __init__(self):
+    def __init__(self, tag: str | None = None):
         self.active_connections: list[WebSocket] = []
+        self.tag = tag
 
     async def connect(self, websocket: WebSocket):
         await websocket.accept()
@@ -19,6 +20,4 @@ class WSManager:
             except Exception:
                 self.disconnect(websocket=connection)
 
-
-ws_manager = WSManager()
         

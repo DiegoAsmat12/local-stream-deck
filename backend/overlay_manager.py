@@ -3,7 +3,8 @@ from obs_client_manager import obs_manager
 import time
 
 BROWSER_WAKEUP = {
-    "FX_PETS": ("PETS", "http://127.0.0.1:8000/static/chat-pets")
+    "FX_PETS": ("PETS", "http://127.0.0.1:8000/static/chat-pets"),
+    "FX_NOTIFICATIONS": ("NOTIFICATIONS", "http://127.0.0.1:8000/static/notifications"),
 }
 
 class OverlayManager:

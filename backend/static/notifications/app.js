@@ -3,10 +3,12 @@ const alertImg = document.getElementById("alert-img")
 const alertTitle = document.getElementById("alert-title")
 const alertMessage = document.getElementById("alert-message")
 
+const NAME = "DAAM-MIT"
+
 const CONFIG = {
     follow: {
         img: "./assets/NEW_FOLLOW.webp",
-        title: (u) => `<span>${u}</span> se une a los <span>***</span>`,
+        title: (u) => `<span>${u}</span> se une a los<br/> <span class="highlight">${NAME}</span>`,
         defaultDuration: 4500
     },
     sub: {
@@ -21,6 +23,20 @@ const CONFIG = {
     }
 }
 
+const soundSources = [
+    {
+        src: "./assets/sfx/mouse.mp3",
+        weight: 65
+    },
+    {
+        src: "./assets/sfx/mug_break.mp3",
+        weight: 30
+    },
+    {
+        src: "./assets/sfx/quack.mp3",
+        weight: 5
+    }
+]
 
 const queue = [];
 const endedIds = new Set();
@@ -29,6 +45,22 @@ let currentAlertId = null;
 let finishCurrentSignal = null;
 let ws = null
 let isFirstRender = true;
+
+const get_sound_src_by_random = (items = []) => {
+    const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+
+
+    let random = Math.random() * totalWeight
+
+
+    for(const item of items) {
+        if (random < item.weight) return item;
+
+        random -= item.weight
+    }
+}
+
+
 function connectWS() {
     ws = new WebSocket(`ws://${window.location.host}/actions/notifications/ws`);
 
@@ -119,9 +151,9 @@ const processQueue = async () => {
     }
     else {
         const displayMs = item.duration_ms || conf.defaultDuration
-
+        const {src} = get_sound_src_by_random(soundSources)
         await Promise.all([
-            // playSound(),
+            playSound(src),
             sleep(displayMs)
         ])
     }
@@ -136,10 +168,10 @@ const processQueue = async () => {
 }
 
 
-const playSound = (src="./assets/sound/notif.mp3") => {
+const playSound = (src="./assets/sfx/mouse.mp3") => {
     return new Promise((resolve) => {
         const audio = new Audio(src);
-        audio.volume = 0.8 // Dependera del audio
+        audio.volume = 1 // Dependera del audio
         audio.onended = resolve
         audio.onerror = resolve
         audio.play().catch(resolve)

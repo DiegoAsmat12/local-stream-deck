@@ -35,42 +35,42 @@ class NotificationRequest(BaseModel):
 
 async def _process_queue():
     global current_notification, _notification_queue_task
+    while True:
+        while pending_notifications:
+            item = pending_notifications.pop(0)
+            current_notification = item
+            overlay_manager.mount(NOTIFICATION_SCENE)
 
-    while pending_notifications:
-        item = pending_notifications.pop(0)
-        current_notification = item
-        overlay_manager.mount(NOTIFICATION_SCENE)
+            if ws_manager.active_connections:
+                await ws_manager.broadcast(item)
 
-        if ws_manager.active_connections:
-            await ws_manager.broadcast(item)
+            if item["wait_signal"]:
+                ev = _end_events.get(item["id"])
+                if ev:
+                    try:
+                        await asyncio.wait_for(ev.wait(), timeout=30.0)
+                    except asyncio.TimeoutError:
+                        print("Timeout error")
+                        pass
+                    finally:
+                        _end_events.pop(item["id"], None)
+            else:
+                duration_s = DEFAULT_DURATION[item["type"]] / 1000.0
+                await asyncio.sleep(duration_s)
 
-        if item["wait_signal"]:
-            ev = _end_events.get(item["id"])
-            if ev:
-                try:
-                    await asyncio.wait_for(ev.wait(), timeout=30.0)
-                except asyncio.TimeoutError:
-                    print("Timeout error")
-                    pass
-                finally:
-                    _end_events.pop(item["id"], None)
-        else:
-            duration_s = DEFAULT_DURATION[item["type"]] / 1000.0
-            await asyncio.sleep(duration_s)
+            if ws_manager.active_connections:
+                await ws_manager.broadcast({"event": "notification_end", "id": item["id"]})
 
-        if ws_manager.active_connections:
-            await ws_manager.broadcast({"event": "notification_end", "id": item["id"]})
+            current_notification = None
+            await asyncio.sleep(0.4)
 
-        current_notification = None
-        await asyncio.sleep(0.4)
+        # Drop SCENE
+        await asyncio.sleep(2.0)
 
-    # Drop SCENE
-    await asyncio.sleep(2.0)
-
-    if not pending_notifications and current_notification is None:
-        overlay_manager.unmount(NOTIFICATION_SCENE)
-
-    _notification_queue_task = None
+        if not pending_notifications and current_notification is None:
+            overlay_manager.unmount(NOTIFICATION_SCENE)
+            _notification_queue_task = None
+            break
 
 
 async def send_notification(
@@ -107,7 +107,7 @@ async def send_notification(
     return notif_id
 
 async def end_notification(notification_id: str):
-    ev = _end_events[notification_id]
+    ev = _end_events.get(notification_id)
     if ev:
         ev.set()
 

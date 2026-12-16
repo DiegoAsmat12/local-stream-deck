@@ -8,6 +8,7 @@ import soundfile as sf
 
 from typing import Callable, Awaitable, Literal
 import threading
+from utils.tss.effects import AudioEffectFn
 
 AUDIO_ENV_LOCK = threading.Lock()
 
@@ -40,7 +41,7 @@ def _change_sampledata(data: np.ndarray, original_samplerate: int, target_sample
 class TTSManager:
     def __init__(self, device_id:int):
         self.device_id = device_id
-        self.segment_queue: asyncio.Queue[tuple[str, list[tuple[dict, str]], str]] | None = None
+        self.segment_queue: asyncio.Queue[tuple[str, list[tuple[dict, str]], str, AudioEffectFn]] | None = None
         self.tts_queue: asyncio.Queue[tuple[list[str, list[bytes], str]]] | None = None
         self.generator_function: GeneratorFunction | None = None
         self.send_notification: SendNotification | None = None
@@ -66,10 +67,10 @@ class TTSManager:
             task.cancel()
 
     # Funcion para poner en cola los tramos
-    async def push_segments(self, user: str, segments: list[tuple[dict, str]], full_text: str):
+    async def push_segments(self, user: str, segments: list[tuple[dict, str]], full_text: str, effects_fn: AudioEffectFn):
         if not segments:
             return
-        await self.segment_queue.put((user, segments, full_text))
+        await self.segment_queue.put((user, segments, full_text, effects_fn))
 
     def skip(self):
         self._skip_actual = True
@@ -77,13 +78,16 @@ class TTSManager:
 
     async def _generator(self):
         while True:
-            user, segments, full_text = await self.segment_queue.get()
+            user, segments, full_text, effects_fn = await self.segment_queue.get()
 
             try:
                 complete_wavs: list[bytes] = []
 
                 for cfg, txt in segments:
                     wav_bytes = await self.generator_function(cfg, txt)
+                    if effects_fn is not None:
+                        wav_bytes = await effects_fn(wav_bytes)
+
                     complete_wavs.append(wav_bytes)
 
                 await self.tts_queue.put((user, complete_wavs, full_text))

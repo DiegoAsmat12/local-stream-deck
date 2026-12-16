@@ -5,6 +5,7 @@ from pydantic import BaseModel
 import re
 from tts_manager import tts_manager
 from dotenv import load_dotenv
+from utils.tss.effects import EFFECTS, AudioEffectFn #Se podria crear un text effect para modificar el texto
 
 load_dotenv()
 
@@ -50,6 +51,16 @@ def _split_chunks(text: str, max_chars: int = 140) -> list[str]:
         chunks.append(current)
 
     return chunks
+
+def extract_effect(raw_text: str) -> tuple[AudioEffectFn | None, str]:
+    text = raw_text.strip()
+    match = re.match(r"^!([a-zA-Záéíóúñ]+)\s*(.*)$", text, flags=re.DOTALL)
+    if match:
+        effect_name = match.group(1).lower()
+        if effect_name in EFFECTS:
+            return EFFECTS[effect_name], match.group(2).strip()
+    return None, text
+
 
 def parse_message(raw_text: str) -> list[tuple[dict, str]]:
     parts = re.split(r"(\[[a-zA-Záéíóúñ]+\])", raw_text.strip())
@@ -98,8 +109,9 @@ class TTSRequest(BaseModel):
 
 @router.post("")
 async def queue_tts(body: TTSRequest):
-    segments = parse_message(body.message)
-    await tts_manager.push_segments(body.user, segments, body.message)
+    effects_fn, clean_text = extract_effect(raw_text=body.message)
+    segments = parse_message(clean_text)
+    await tts_manager.push_segments(body.user, segments, clean_text, effects_fn)
 
     return {
         "status": "ok",

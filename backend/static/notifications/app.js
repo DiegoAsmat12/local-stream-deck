@@ -3,7 +3,7 @@ const alertImg = document.getElementById("alert-img")
 const alertTitle = document.getElementById("alert-title")
 const alertMessage = document.getElementById("alert-message")
 
-const NAME = "DAAM-MIT"
+const NAME = "NPCs (Non-Playable-Chatters)"
 
 const CONFIG = {
     follow: {

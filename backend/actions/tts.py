@@ -23,6 +23,34 @@ PRESETS = {
 
 http_client = httpx.AsyncClient(timeout=90.0)
 
+def _split_chunks(text: str, max_chars: int = 140) -> list[str]:
+    # Si encontramos puntuaciones, saltos de linea
+    chunks = []
+    sentences = re.split(r"(?<=[.¡!¿?\n])\s+", text.strip())
+    current = ""
+
+
+    for sentence in sentences:
+        if not sentence:
+            continue
+        while len(sentence) > max_chars:
+            cut = sentence.rfind(" ", 0, max_chars)
+            cut = cut if cut != -1 else max_chars
+            chunks.append(sentence[:cut].strip())
+            sentence = sentence[cut:].strip()
+
+        if len(current) + len(sentence) + 1 <= max_chars:
+            current = f"{current} {sentence}".strip()
+        else:
+            if current:
+                chunks.append(current)
+            current = sentence
+
+    if current:
+        chunks.append(current)
+
+    return chunks
+
 def parse_message(raw_text: str) -> list[tuple[dict, str]]:
     parts = re.split(r"(\[[a-zA-Záéíóúñ]+\])", raw_text.strip())
     segments = []
@@ -38,11 +66,15 @@ def parse_message(raw_text: str) -> list[tuple[dict, str]]:
                 current_tag = tag
             continue
 
-        text = part
-        if current_tag == "risa":
-            text = f"¡Ja, ja, ja! {part}"
-        elif current_tag == "ebrio":
-            text = f"Ehm... {part}..."
+        isFirst = True
+        for chunk in _split_chunks(part):
+            text = chunk
+            if isFirst:
+                if current_tag == "risa":
+                    text = f"¡Ja, ja, ja! {part}"
+                elif current_tag == "ebrio":
+                    text = f"Ehm... {part}..."
+                isFirst = False
 
         segments.append((PRESETS[current_tag], text))
 

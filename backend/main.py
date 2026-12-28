@@ -6,7 +6,7 @@ from obs_event_manager import obs_event_manager
 from tts_manager import tts_manager
 from actions import actions_router
 from actions import tts as tts_actions
-
+from utils.tts.qwen_tts_manager import qwen_tts_manager
 from actions import notifications as notifications_actions
 
 
@@ -19,7 +19,10 @@ async def lifespan(app: FastAPI):
     try:
         obs_manager.connect()
         obs_event_manager.start()
-        await tts_manager.start(tts_actions.generator_function_voicebox, notifications_actions.send_notification, notifications_actions.end_notification) # Definir accion
+        # Load Qwen
+        qwen_tts_manager.load()
+        # await tts_manager.start(tts_actions.generator_function_voicebox, notifications_actions.send_notification, notifications_actions.end_notification) # Definir accion pre local qwen
+        await tts_manager.start(qwen_tts_manager.generate, notifications_actions.send_notification, notifications_actions.end_notification) # Definir accion
     except Exception as ex:
         print(f"⚠️ OBS not ready on startup (will auto-connect on first action): {ex}")
     yield

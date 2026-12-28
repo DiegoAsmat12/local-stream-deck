@@ -39,7 +39,8 @@ class QwenTTS:
         self.model = Qwen3TTSModel.from_pretrained(
             self.model_id,
             device_map="cuda:0",
-            dtype=torch.bfloat16
+            dtype=torch.bfloat16,
+            # attn_implementation="flash_attention_2",
         )
 
     def write_wav_to_buffer(self, voice: dict, text: str):

@@ -8,3 +8,4 @@ httpx
 librosa # Para autotune
 qwen-tts
 torch
+# flash-attn # optimizar uso de vram

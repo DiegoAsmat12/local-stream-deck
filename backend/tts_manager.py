@@ -8,7 +8,7 @@ import soundfile as sf
 
 from typing import Callable, Awaitable, Literal
 import threading
-from utils.tss.effects import AudioEffectFn
+from utils.tts.effects import AudioEffectFn
 
 AUDIO_ENV_LOCK = threading.Lock()
 

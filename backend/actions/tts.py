@@ -5,7 +5,7 @@ from pydantic import BaseModel
 import re
 from tts_manager import tts_manager
 from dotenv import load_dotenv
-from utils.tss.effects import EFFECTS, AudioEffectFn #Se podria crear un text effect para modificar el texto
+from utils.tts.effects import EFFECTS, AudioEffectFn #Se podria crear un text effect para modificar el texto
 
 load_dotenv()
 
@@ -24,7 +24,7 @@ PRESETS = {
 
 http_client = httpx.AsyncClient(timeout=90.0)
 
-def _split_chunks(text: str, max_chars: int = 140) -> list[str]:
+def _split_chunks(text: str, max_chars: int = 120) -> list[str]:
     # Si encontramos puntuaciones, saltos de linea
     chunks = []
     sentences = re.split(r"(?<=[.¡!¿?\n])\s+", text.strip())
@@ -82,12 +82,12 @@ def parse_message(raw_text: str) -> list[tuple[dict, str]]:
             text = chunk
             if isFirst:
                 if current_tag == "risa":
-                    text = f"¡Ja, ja, ja! {part}"
+                    text = f"¡Ja, ja, ja! {text}"
                 elif current_tag == "ebrio":
-                    text = f"Ehm... {part}..."
+                    text = f"Ehm... {text}..."
                 isFirst = False
 
-        segments.append((PRESETS[current_tag], text))
+            segments.append((PRESETS[current_tag], text))
 
     return segments
 

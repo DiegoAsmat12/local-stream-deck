@@ -5,3 +5,6 @@ python-dotenv
 soundfile
 sounddevice
 httpx
+librosa # Para autotune
+qwen-tts
+torch
